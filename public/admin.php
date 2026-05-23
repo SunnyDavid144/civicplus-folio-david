@@ -153,4 +153,49 @@ render_header('Admin', $staff);
     <?php endif ?>
 </section>
 
+<script>
+(function () {
+    const titleInput = document.getElementById('title');
+    const slugInput  = document.getElementById('slug');
+
+    if (!titleInput || !slugInput) return;
+
+    // Track whether the user has taken manual ownership of the slug field.
+    // We start dirty if the field already has a value (e.g. after a failed POST).
+    let slugIsManual = slugInput.value.trim() !== '';
+
+    /**
+     * Convert an arbitrary string into a URL-safe slug:
+     *   "Hello, World! 2024" → "hello-world-2024"
+     */
+    function toSlug(str) {
+        return str
+            .toLowerCase()
+            .normalize('NFD')                    // decompose accented chars
+            .replace(/[\u0300-\u036f]/g, '')     // strip combining diacritics
+            .replace(/[^a-z0-9\s-]/g, '')        // remove everything else
+            .trim()
+            .replace(/[\s-]+/g, '-')             // collapse spaces/hyphens
+            .replace(/^-+|-+$/g, '');            // strip leading/trailing hyphens
+    }
+
+    // Auto-fill slug from title — only when not manually overridden.
+    titleInput.addEventListener('input', function () {
+        if (slugIsManual) return;
+        slugInput.value = toSlug(this.value);
+    });
+
+    // Mark the slug as manually controlled the moment the user types in it.
+    slugInput.addEventListener('input', function () {
+        // If the user clears the field entirely, hand control back to auto-fill.
+        slugIsManual = this.value.trim() !== '';
+    });
+
+    // Also mark manual on direct focus + any keystroke (covers paste, etc.).
+    slugInput.addEventListener('keydown', function () {
+        slugIsManual = true;
+    });
+}());
+</script>
+
 <?php render_footer(); ?>
