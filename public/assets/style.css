@@ -140,6 +140,12 @@ a:hover { color: var(--accent-hover); }
     margin-bottom: 0.35rem;
 }
 
+.field-hint {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+}
+
 .form-field input[type=text],
 .form-field input[type=email],
 .form-field input[type=datetime-local],

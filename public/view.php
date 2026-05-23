@@ -3,8 +3,39 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/layout.php';
 
-$token = $_GET['token'] ?? '';
+$token = trim($_GET['token'] ?? '');
+$slug  = trim($_GET['slug']  ?? '');
 
+if ($slug !== '') {
+    // Look up the document directly by slug; no share token required.
+    $stmt = db()->prepare('SELECT * FROM documents WHERE slug = ?');
+    $stmt->execute([$slug]);
+    $doc = $stmt->fetch();
+
+    if (!$doc) {
+        http_response_code(404);
+        render_header('Not found');
+        ?>
+        <div class="centered-message">
+            <h1>Document not found</h1>
+            <p>No document exists with the slug <code><?= h($slug) ?></code>.</p>
+        </div>
+        <?php
+        render_footer();
+        exit;
+    }
+
+    // Slug-based view: no recipient email context.
+    render_header($doc['title']);
+    ?>
+    <h1 class="page-title"><?= h($doc['title']) ?></h1>
+    <pre class="doc-body"><?= h($doc['body']) ?></pre>
+    <?php
+    render_footer();
+    exit;
+}
+
+// Fall back to the original share-token lookup.
 $stmt = db()->prepare('
     SELECT d.*, s.recipient_email
     FROM shares s

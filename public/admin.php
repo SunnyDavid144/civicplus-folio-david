@@ -8,22 +8,39 @@ $error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = trim($_POST['title'] ?? '');
-    $body = trim($_POST['body'] ?? '');
+    $body  = trim($_POST['body']  ?? '');
+    $slug  = trim($_POST['slug']  ?? '');
 
     if ($title === '' || $body === '') {
         $error = 'Title and body are required.';
+    } elseif ($slug !== '' && !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
+        $error = 'Slug may only contain lowercase letters, numbers, and hyphens (e.g. my-doc-2024).';
     } else {
-        $stmt = db()->prepare('
-            INSERT INTO documents (title, body, created_by)
-            VALUES (?, ?, ?)
-        ');
-        $stmt->execute([$title, $body, $staff['id']]);
-        $docId = (int) db()->lastInsertId();
+        // Check slug uniqueness before inserting.
+        if ($slug !== '') {
+            $check = db()->prepare('SELECT id FROM documents WHERE slug = ?');
+            $check->execute([$slug]);
+            if ($check->fetch()) {
+                $error = 'That slug is already in use. Please choose a different one.';
+            }
+        }
 
-        audit_log('create', 'document', $docId, ['title' => $title]);
+        if (!$error) {
+            $stmt = db()->prepare('
+                INSERT INTO documents (title, body, created_by, slug)
+                VALUES (?, ?, ?, ?)
+            ');
+            $stmt->execute([$title, $body, $staff['id'], $slug !== '' ? $slug : null]);
+            $docId = (int) db()->lastInsertId();
 
-        header('Location: /admin.php?created=' . $docId);
-        exit;
+            audit_log('create', 'document', $docId, [
+                'title' => $title,
+                'slug'  => $slug !== '' ? $slug : null,
+            ]);
+
+            header('Location: /admin.php?created=' . $docId);
+            exit;
+        }
     }
 }
 
@@ -59,6 +76,10 @@ render_header('Admin', $staff);
             <label for="body">Body</label>
             <textarea id="body" name="body" required></textarea>
         </div>
+        <div class="form-field">
+            <label for="slug">Custom Slug / Readable ID <span class="field-hint">(optional — lowercase letters, numbers, hyphens)</span></label>
+            <input type="text" id="slug" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. q3-report-2024" value="<?= h($_POST['slug'] ?? '') ?>">
+        </div>
         <button type="submit" class="btn">Create document</button>
     </form>
 </section>
@@ -73,6 +94,7 @@ render_header('Admin', $staff);
                 <tr>
                     <th>ID</th>
                     <th>Title</th>
+                    <th>Slug</th>
                     <th>Creator</th>
                     <th>Created</th>
                     <th></th>
@@ -83,6 +105,7 @@ render_header('Admin', $staff);
                     <tr>
                         <td class="id">#<?= (int) $d['id'] ?></td>
                         <td><?= h($d['title']) ?></td>
+                        <td><?= $d['slug'] !== null ? '<code>' . h($d['slug']) . '</code>' : '<span class="empty">—</span>' ?></td>
                         <td><?= h($d['creator_name']) ?></td>
                         <td><?= h($d['created_at']) ?></td>
                         <td><a href="/share.php?doc=<?= (int) $d['id'] ?>" class="btn-link">Create share →</a></td>
