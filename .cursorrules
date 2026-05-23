@@ -1,0 +1,15 @@
+# Folio Project Context & AI Rules
+
+## Project Overview
+Folio is a lightweight internal tool for staff to create and share documents via one-time links. 
+
+## Tech Stack & Boundaries
+- Environment: Docker (PHP + SQLite inside the container).
+- Backend: Vanilla PHP. Do NOT introduce frameworks (Laravel, Symfony).
+- Database: SQLite. Use PDO with prepared statements exclusively.
+- Frontend: Native HTML/CSS/JS. Keep it clean and minimal. 
+
+## Strict Implementation Rules
+1. Migrations: Do NOT modify schema.sql directly. All DB changes must go through a new SQL migration file. 
+2. Audit Logging: Document creation, status changes, or sharing MUST trigger an insert into audit_log.
+3. Testing: Every new feature must be accompanied by at least one test in tests/test.php.
