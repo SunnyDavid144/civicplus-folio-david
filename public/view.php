@@ -3,6 +3,30 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/layout.php';
 
+/**
+ * Return true if the document's published_at is set and still in the future.
+ * NULL published_at means "publish immediately", so it is always available.
+ */
+function is_not_yet_published(array $doc): bool {
+    if ($doc['published_at'] === null) {
+        return false;
+    }
+    return strtotime($doc['published_at']) > time();
+}
+
+function render_not_yet_available(): void {
+    http_response_code(403);
+    render_header('Not available');
+    ?>
+    <div class="centered-message">
+        <h1>This document is not yet available</h1>
+        <p>Check back later — it hasn't been published yet.</p>
+    </div>
+    <?php
+    render_footer();
+    exit;
+}
+
 $token = trim($_GET['token'] ?? '');
 $slug  = trim($_GET['slug']  ?? '');
 
@@ -23,6 +47,10 @@ if ($slug !== '') {
         <?php
         render_footer();
         exit;
+    }
+
+    if (is_not_yet_published($doc)) {
+        render_not_yet_available();
     }
 
     // Slug-based view: no recipient email context.
@@ -56,6 +84,10 @@ if (!$doc) {
     <?php
     render_footer();
     exit;
+}
+
+if (is_not_yet_published($doc)) {
+    render_not_yet_available();
 }
 
 render_header($doc['title']);

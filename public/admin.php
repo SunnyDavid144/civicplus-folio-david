@@ -7,9 +7,10 @@ $staff = current_staff();
 $error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $title = trim($_POST['title'] ?? '');
-    $body  = trim($_POST['body']  ?? '');
-    $slug  = trim($_POST['slug']  ?? '');
+    $title        = trim($_POST['title']        ?? '');
+    $body         = trim($_POST['body']         ?? '');
+    $slug         = trim($_POST['slug']         ?? '');
+    $published_at = trim($_POST['published_at'] ?? '');
 
     if ($title === '' || $body === '') {
         $error = 'Title and body are required.';
@@ -26,16 +27,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$error) {
+            // datetime-local gives us "YYYY-MM-DDTHH:MM"; normalise to SQLite
+            // datetime format "YYYY-MM-DD HH:MM:SS" (or keep NULL for immediate).
+            $published_at_sql = null;
+            if ($published_at !== '') {
+                $dt = DateTimeImmutable::createFromFormat('Y-m-d\TH:i', $published_at);
+                if ($dt === false) {
+                    $error = 'Invalid publish date format.';
+                } else {
+                    $published_at_sql = $dt->format('Y-m-d H:i:s');
+                }
+            }
+        }
+
+        if (!$error) {
             $stmt = db()->prepare('
-                INSERT INTO documents (title, body, created_by, slug)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO documents (title, body, created_by, slug, published_at)
+                VALUES (?, ?, ?, ?, ?)
             ');
-            $stmt->execute([$title, $body, $staff['id'], $slug !== '' ? $slug : null]);
+            $stmt->execute([
+                $title,
+                $body,
+                $staff['id'],
+                $slug !== '' ? $slug : null,
+                $published_at_sql,
+            ]);
             $docId = (int) db()->lastInsertId();
 
             audit_log('create', 'document', $docId, [
-                'title' => $title,
-                'slug'  => $slug !== '' ? $slug : null,
+                'title'        => $title,
+                'slug'         => $slug !== '' ? $slug : null,
+                'published_at' => $published_at_sql,
             ]);
 
             header('Location: /admin.php?created=' . $docId);
@@ -80,6 +102,10 @@ render_header('Admin', $staff);
             <label for="slug">Custom Slug / Readable ID <span class="field-hint">(optional — lowercase letters, numbers, hyphens)</span></label>
             <input type="text" id="slug" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. q3-report-2024" value="<?= h($_POST['slug'] ?? '') ?>">
         </div>
+        <div class="form-field">
+            <label for="published_at">Publish Date <span class="field-hint">(optional — leave blank to publish immediately)</span></label>
+            <input type="datetime-local" id="published_at" name="published_at" value="<?= h($_POST['published_at'] ?? '') ?>">
+        </div>
         <button type="submit" class="btn">Create document</button>
     </form>
 </section>
@@ -97,6 +123,7 @@ render_header('Admin', $staff);
                     <th>Slug</th>
                     <th>Creator</th>
                     <th>Created</th>
+                    <th>Publishes</th>
                     <th></th>
                 </tr>
             </thead>
@@ -108,6 +135,16 @@ render_header('Admin', $staff);
                         <td><?= $d['slug'] !== null ? '<code>' . h($d['slug']) . '</code>' : '<span class="empty">—</span>' ?></td>
                         <td><?= h($d['creator_name']) ?></td>
                         <td><?= h($d['created_at']) ?></td>
+                        <td>
+                            <?php if ($d['published_at'] !== null): ?>
+                                <?php $isFuture = strtotime($d['published_at']) > time(); ?>
+                                <span class="<?= $isFuture ? 'status-scheduled' : 'status-live' ?>">
+                                    <?= $isFuture ? '⏰ ' : '✓ ' ?><?= h($d['published_at']) ?>
+                                </span>
+                            <?php else: ?>
+                                <span class="status-live">✓ Immediate</span>
+                            <?php endif ?>
+                        </td>
                         <td><a href="/share.php?doc=<?= (int) $d['id'] ?>" class="btn-link">Create share →</a></td>
                     </tr>
                 <?php endforeach ?>

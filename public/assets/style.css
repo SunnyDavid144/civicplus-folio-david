@@ -338,3 +338,15 @@ table.data td.id {
     margin: 0;
     font-size: 0.95rem;
 }
+
+.status-live {
+    color: var(--success-text);
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.status-scheduled {
+    color: var(--warn-text);
+    font-size: 0.82rem;
+    font-weight: 500;
+}
